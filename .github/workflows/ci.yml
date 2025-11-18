@@ -1,0 +1,108 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: swiftsitemap_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: |
+        npm ci
+        cd server && npm ci
+        cd ../frontend && npm ci
+        cd ../worker && npm ci
+
+    - name: Run server tests
+      run: |
+        cd server
+        npm run test
+      env:
+        DATABASE_URL: postgresql://postgres:password@localhost:5432/swiftsitemap_test
+        REDIS_HOST: localhost
+        REDIS_PORT: 6379
+        JWT_SECRET: test-secret
+
+    - name: Run frontend tests
+      run: |
+        cd frontend
+        npm run test
+
+    - name: Run linting
+      run: |
+        npm run lint
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Build server image
+      run: |
+        cd server
+        docker build -t swiftsitemap-server:latest .
+
+    - name: Build frontend image
+      run: |
+        cd frontend
+        docker build -t swiftsitemap-frontend:latest .
+
+    - name: Build worker image
+      run: |
+        cd worker
+        docker build -t swiftsitemap-worker:latest .
+
+  security:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Run security audit
+      run: |
+        npm audit --audit-level moderate
+        cd server && npm audit --audit-level moderate
+        cd ../frontend && npm audit --audit-level moderate
+        cd ../worker && npm audit --audit-level moderate

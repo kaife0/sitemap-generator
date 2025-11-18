@@ -1,0 +1,33 @@
+{
+  "name": "swiftsitemap",
+  "version": "1.0.0",
+  "description": "A production-ready sitemap generator web application",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "server",
+    "worker"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:frontend\"",
+    "dev:server": "cd server && npm run start:dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:worker": "cd worker && npm run start:dev",
+    "build": "npm run build:server && npm run build:frontend && npm run build:worker",
+    "build:server": "cd server && npm run build",
+    "build:frontend": "cd frontend && npm run build",
+    "build:worker": "cd worker && npm run build",
+    "test": "npm run test:server && npm run test:frontend",
+    "test:server": "cd server && npm run test",
+    "test:frontend": "cd frontend && npm run test",
+    "lint": "npm run lint:server && npm run lint:frontend",
+    "lint:server": "cd server && npm run lint",
+    "lint:frontend": "cd frontend && npm run lint",
+    "docker:up": "docker-compose -f infra/docker-compose.yml up -d",
+    "docker:down": "docker-compose -f infra/docker-compose.yml down",
+    "docker:logs": "docker-compose -f infra/docker-compose.yml logs -f"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

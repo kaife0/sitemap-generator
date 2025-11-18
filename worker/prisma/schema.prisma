@@ -1,0 +1,93 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  refreshTokens RefreshToken[]
+  sitemaps      Sitemap[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id           String    @id @default(cuid())
+  userId       String
+  tokenHash    String    @unique
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  replacedById String?
+  revoked      Boolean   @default(false)
+  lastUsedAt   DateTime?
+  lastUsedIp   String?
+
+  // Relations
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy RefreshToken? @relation("TokenReplacement", fields: [replacedById], references: [id])
+  replaces   RefreshToken[] @relation("TokenReplacement")
+
+  @@map("refresh_tokens")
+}
+
+model Sitemap {
+  id         String   @id @default(cuid())
+  userId     String?
+  url        String
+  pagesCount Int      @default(0)
+  options    Json     // Crawl options (depth, exclusions, etc.)
+  fileKey    String?  // S3/R2 file key
+  status     SitemapStatus @default(PENDING)
+  createdAt  DateTime @default(now())
+  finishedAt DateTime?
+
+  // Relations
+  user     User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  crawlJob CrawlJob?
+
+  @@map("sitemaps")
+}
+
+model CrawlJob {
+  id        String      @id @default(cuid())
+  sitemapId String      @unique
+  status    CrawlStatus @default(PENDING)
+  progress  Int         @default(0) // 0-100
+  logs      String?     // JSON logs or text
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  // Relations
+  sitemap Sitemap @relation(fields: [sitemapId], references: [id], onDelete: Cascade)
+
+  @@map("crawl_jobs")
+}
+
+enum SitemapStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+enum CrawlStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
